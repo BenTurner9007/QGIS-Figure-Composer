@@ -1,10 +1,15 @@
 """Build one numbered trench figure per trench: a main map and a minimap.
 
 Each figure is its own print layout:
-  * the main map is centred on the trench (background mapping optional), at a
-    standard scale (1:100, 1:200 ...) or fitted exactly to the trench;
-  * the minimap shows the site boundary and all trenches over OpenStreetMap,
-    with a box marking the area the main map shows.
+  * the trench and site boundary layers are drawn with their own symbology and
+    labels, exactly as styled in the project;
+  * the main map is centred on the trench, at a standard scale (1:100, 1:200 ...)
+    or fitted exactly to the trench, and also shows every layer that is switched
+    on in the Layers panel;
+  * the minimap shows the site boundary and all trenches, with a box marking
+    the area the main map shows;
+  * each map has its own background mapping: OpenStreetMap in colour, greyscale
+    or light grey, satellite imagery, or none.
 
 Template conventions (all optional), as for Figure 1:
   * map items with ids 'Main map' and 'Minimap' (or just the two largest maps,
@@ -21,26 +26,16 @@ from dataclasses import dataclass, field
 from qgis.PyQt.QtCore import QRectF
 from qgis.PyQt.QtGui import QColor
 from qgis.core import (
-    Qgis, QgsCoordinateTransform, QgsExpressionContextUtils, QgsFeature, QgsFeatureRequest, QgsField,
-    QgsFillSymbol, QgsGeometry, QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend,
-    QgsLayoutItemMap, QgsLayoutItemPage, QgsLayoutItemPicture, QgsLayoutPoint, QgsMapLayerLegendUtils,
-    QgsPalLayerSettings,
-    QgsPrintLayout, QgsProject, QgsProperty, QgsRectangle, QgsRuleBasedRenderer,
-    QgsSingleSymbolRenderer, QgsTextBufferSettings, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
+    QgsCoordinateTransform, QgsExpressionContextUtils, QgsFeatureRequest, QgsFillSymbol, QgsGeometry,
+    QgsHueSaturationFilter, QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend, QgsLayoutItemMap,
+    QgsLayoutItemPage, QgsLayoutItemPicture, QgsLayoutPoint, QgsMapLayerLegendUtils, QgsPrintLayout,
+    QgsProject, QgsRasterLayer, QgsRectangle, QgsSingleSymbolRenderer, QgsVectorLayer,
 )
 
-if Qgis.versionInt() >= 33800:  # QgsField takes QMetaType from QGIS 3.38 (required on Qt6)
-    from qgis.PyQt.QtCore import QMetaType
-    STRING_TYPE, INT_TYPE = QMetaType.Type.QString, QMetaType.Type.Int
-else:
-    from qgis.PyQt.QtCore import QVariant
-    STRING_TYPE, INT_TYPE = QVariant.String, QVariant.Int
-
-from . import storage
+from . import counties, storage
 from .layout_builder import (
-    BNG, NORTH_ARROW, _add_label, _add_scalebar, _buffered, _configure_legend, _item_by_id,
-    _items_of, _load_template, _mm, _new_map, _scene_rect, _setup_map, _text_format,
-    _unique_layout_name,
+    BNG, NORTH_ARROW, _add_label, _add_scalebar, _buffered, _item_by_id,
+    _items_of, _load_template, _mm, _new_map, _scene_rect, _setup_map, _unique_layout_name,
 )
 
 MAIN_MAP_ID = "Main map"
@@ -49,10 +44,22 @@ MINIMAP_ID = "Minimap"
 # Scales the main map rounds up to when "standard scale" is chosen.
 NICE_SCALES = [20, 50, 100, 200, 250, 500, 1000, 1250, 2000, 2500, 5000, 10000, 25000, 50000]
 
-TRENCH_STYLE = {"color": "0,112,192,90", "outline_color": "0,70,140,255", "outline_width": "0.5"}
-OTHER_TRENCH_STYLE = {"style": "no", "outline_color": "0,70,140,255", "outline_width": "0.25"}
-SITE_STYLE = {"style": "no", "outline_color": "230,0,0,255", "outline_width": "0.6",
-              "outline_style": "dash"}
+BASEMAP_KEY = "figure1_composer/basemap"
+
+OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+ESRI_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+OSM_CREDIT = "Basemap © OpenStreetMap contributors."
+ESRI_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community."
+
+# key: (label, tile url, zmax, greyscale, brightness, contrast, credit)
+BASEMAPS = {
+    "osm": ("OpenStreetMap (colour)", OSM_URL, 19, False, 0, 0, OSM_CREDIT),
+    "osm_grey": ("OpenStreetMap (greyscale)", OSM_URL, 19, True, 0, 0, OSM_CREDIT),
+    "osm_light": ("OpenStreetMap (light grey)", OSM_URL, 19, True, 40, -40, OSM_CREDIT),
+    "imagery": ("Satellite imagery (Esri World Imagery)", ESRI_URL, 19, False, 0, 0, ESRI_CREDIT),
+    "imagery_grey": ("Satellite imagery (greyscale)", ESRI_URL, 19, True, 0, 0, ESRI_CREDIT),
+    "none": ("None", None, 0, False, 0, 0, ""),
+}
 OVERVIEW_STYLE = {"color": "255,0,0,40", "outline_color": "230,0,0,255", "outline_width": "0.6"}
 
 
@@ -70,7 +77,9 @@ class TrenchSettings:
     landscape: bool = True
     margin_pct: int = 30
     scale: int = -1  # -1 = round up to a standard scale, 0 = fit exactly, >0 = this fixed scale
-    background_on_main: bool = True
+    main_basemap: str = "osm"  # key of BASEMAPS
+    mini_basemap: str = "osm"
+    include_visible_layers: bool = True  # draw layers switched on in the Layers panel
     template_path: str = ""
     export_folder: str = ""  # export each figure as a PDF here when set
     warnings: list = field(default_factory=list)
@@ -117,72 +126,44 @@ def _site_geometries(s):
     return [_to_bng(layer, f.geometry()) for f in feats if f.hasGeometry()]
 
 
-def _trench_layer(trenches, start):
-    """Memory layer of all trenches with their id and figure number."""
-    layer = QgsVectorLayer("MultiPolygon?crs=EPSG:27700", "Trenches", "memory")
-    dp = layer.dataProvider()
-    dp.addAttributes([QgsField("trench", STRING_TYPE), QgsField("fig_no", INT_TYPE)])
-    layer.updateFields()
-    feats = []
-    for i, (tid, g) in enumerate(trenches):
-        f = QgsFeature(layer.fields())
-        g = QgsGeometry(g)
-        g.convertToMultiType()
-        f.setGeometry(g)
-        f.setAttributes([tid, start + i])
-        feats.append(f)
-    dp.addFeatures(feats)
-    layer.updateExtents()
-    layer.setRenderer(_trench_renderer())
-    return layer
 
 
-def _trench_renderer():
-    """This figure's trench filled, the others outlined. Each layout sets @fig_number."""
-    root = QgsRuleBasedRenderer.Rule(None)
-    current = QgsRuleBasedRenderer.Rule(QgsFillSymbol.createSimple(TRENCH_STYLE),
-                                        filterExp='"fig_no" = @fig_number', label="This trench")
-    others = QgsRuleBasedRenderer.Rule(QgsFillSymbol.createSimple(OTHER_TRENCH_STYLE),
-                                       filterExp="ELSE", label="Other trenches", elseRule=True)
-    root.appendChild(current)
-    root.appendChild(others)
-    return QgsRuleBasedRenderer(root)
+def _basemap(key):
+    """Private XYZ layer for one of BASEMAPS, shared by every figure that uses it."""
+    if key not in BASEMAPS or BASEMAPS[key][1] is None:
+        return None
+    for lyr in QgsProject.instance().mapLayers().values():
+        if lyr.customProperty(BASEMAP_KEY) == key:
+            return lyr
+    label, url, zmax, grey, brightness, contrast, _credit = BASEMAPS[key]
+    layer = QgsRasterLayer(f"type=xyz&url={url}&zmax={zmax}&zmin=0", f"Trench figures – {label}", "wms")
+    if not layer.isValid():
+        raise RuntimeError(f"Could not create the {label} layer.")
+    if grey:
+        layer.hueSaturationFilter().setGrayscaleMode(QgsHueSaturationFilter.GrayscaleMode.GrayscaleLuminosity)
+    if brightness or contrast:
+        layer.brightnessFilter().setBrightness(brightness)
+        layer.brightnessFilter().setContrast(contrast)
+    layer.setCustomProperty(BASEMAP_KEY, key)
+    return storage._add_private(layer)
 
 
-def _site_layer(geoms, name):
-    layer = QgsVectorLayer("MultiPolygon?crs=EPSG:27700", f"Site boundary – {name}", "memory")
-    feats = []
-    for g in geoms:
-        g = QgsGeometry(g)
-        g.convertToMultiType()
-        f = QgsFeature()
-        f.setGeometry(g)
-        feats.append(f)
-    layer.dataProvider().addFeatures(feats)
-    layer.updateExtents()
-    layer.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(SITE_STYLE)))
-    return layer
+def _visible_layers(s):
+    """Layers switched on in the Layers panel, top first, minus the ones the figure draws itself."""
+    skip = {s.trench_layer.id()} | ({s.site_layer.id()} if s.site_layer else set())
+    root = QgsProject.instance().layerTreeRoot()
+    out = []
+    for layer in root.layerOrder():
+        node = root.findLayer(layer.id())
+        if (node is None or not node.isVisible() or layer.id() in skip
+                or layer.customProperty(counties.ROLE_KEY)):
+            continue
+        out.append(layer)
+    return out
 
 
-def _label_trenches(layer):
-    """Trench ids, on the main map only."""
-    pal = QgsPalLayerSettings()
-    pal.fieldName = "trench"
-    fmt = _text_format(8, bold=True)
-    fmt.setColor(QColor(0, 50, 110))
-    buf = QgsTextBufferSettings()
-    buf.setEnabled(True)
-    buf.setSize(0.8)
-    buf.setColor(QColor(255, 255, 255))
-    fmt.setBuffer(buf)
-    pal.setFormat(fmt)
-    try:
-        show = QgsPalLayerSettings.Property.Show
-    except AttributeError:
-        show = QgsPalLayerSettings.Show
-    pal.dataDefinedProperties().setProperty(show, QgsProperty.fromExpression(f"@map_id = '{MAIN_MAP_ID}'"))
-    layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
-    layer.setLabelsEnabled(True)
+
+
 
 
 # --------------------------------------------------------------------------- layout helpers
@@ -244,18 +225,37 @@ def _add_overview(minimap, main_map):
     return overview
 
 
-def _name_trench_legend(layout, trenches):
-    """Head the trench entry 'Trenches', with 'This trench' / 'Other trenches' below it."""
-    for legend in _items_of(layout, QgsLayoutItemLegend):
-        node = legend.model().rootGroup().findLayer(trenches)
-        if node is None:
-            continue
-        node.setName("Trenches")
-        QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, "This trench")
-        QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 1, "Other trenches")
+def _project_order(layers):
+    """`layers` in the Layers panel's drawing order (top first); layers not in it go first."""
+    order = {lyr.id(): i for i, lyr in enumerate(QgsProject.instance().layerTreeRoot().layerOrder())}
+    return sorted(layers, key=lambda lyr: order.get(lyr.id(), -1))
+
+
+def _fill_legend(legend, map_item, entries, extra_layers, columns):
+    """Key: the trench and site layers under fixed names, then the visible project layers.
+
+    Symbols come from each layer's own renderer. A single-symbol layer shows one line
+    with the given name; a layer with several classes keeps its classes under that name."""
+    legend.setTitle("")
+    legend.setAutoUpdateModel(False)
+    legend.setLinkedMap(map_item)
+    root = legend.model().rootGroup()
+    root.removeAllChildren()
+    for layer, text in entries:
+        node = root.addLayer(layer)
+        node.setUseLayerName(False)
+        node.setName(text)
+        if isinstance(layer.renderer(), QgsSingleSymbolRenderer):
+            QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, text)
         legend.model().refreshLayerLegend(node)
-        legend.adjustBoxSize()
-        legend.refresh()
+    for layer in extra_layers:
+        if isinstance(layer, QgsVectorLayer):  # basemaps and other rasters stay out of the key
+            root.addLayer(layer)
+    legend.setColumnCount(columns)
+    legend.setSymbolHeight(3.5)
+    legend.setSymbolWidth(5)
+    legend.adjustBoxSize()
+    legend.refresh()
 
 
 def _title(pattern, n, trench, site):
@@ -277,7 +277,7 @@ def export_pdf(layout, folder):
 
 # --------------------------------------------------------------------------- one figure
 
-def _build_one(s, number, trench_id, trench_geom, trenches, site, osm, site_bbox):
+def _build_one(s, number, trench_id, trench_geom, trenches, site, extra, main_bg, mini_bg, site_bbox):
     project = QgsProject.instance()
     title = _title(s.title_pattern, number, trench_id, s.site_name)
 
@@ -318,12 +318,12 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, osm, site_bbox
         main_map, minimap = _new_map(layout, rect_main), _new_map(layout, rect_mini)
 
     # ---- maps
-    main_layers = [trenches] + ([site] if site else []) + ([osm] if s.background_on_main else [])
+    main_layers = _project_order([trenches] + ([site] if site else []) + extra) + ([main_bg] if main_bg else [])
     extent_main = _buffered(trench_geom.boundingBox(), s.margin_pct / 100.0, min_size=10)
     _setup_map(main_map, main_layers, extent_main, MAIN_MAP_ID)
     _set_main_scale(main_map, extent_main, s.scale)
 
-    mini_layers = [trenches] + ([site] if site else []) + [osm]
+    mini_layers = [trenches] + ([site] if site else []) + ([mini_bg] if mini_bg else [])
     _setup_map(minimap, mini_layers, _buffered(site_bbox, 0.15, min_size=100), MINIMAP_ID)
     _add_overview(minimap, main_map)
 
@@ -350,14 +350,14 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, osm, site_bbox
     arrow.setBackgroundColor(QColor(255, 255, 255, 200))
 
     # ---- legend
-    entries = [(trenches, "This trench")] + ([(site, "Site boundary")] if site else [])
+    entries = [(trenches, "Trench location")] + ([(site, "Site boundary")] if site else [])
     template_legends = _items_of(layout, QgsLayoutItemLegend) if s.template_path else []
     if template_legends:
-        _configure_legend(template_legends[0], main_map, entries, template_legends[0].columnCount())
+        _fill_legend(template_legends[0], main_map, entries, extra, template_legends[0].columnCount())
     else:
         legend = QgsLayoutItemLegend(layout)
         layout.addLayoutItem(legend)
-        _configure_legend(legend, main_map, entries, 1)
+        _fill_legend(legend, main_map, entries, extra, 1)
         legend.setBackgroundEnabled(True)
         legend.setBackgroundColor(QColor(255, 255, 255, 230))
         legend.adjustBoxSize()
@@ -369,13 +369,14 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, osm, site_bbox
             legend.attemptMove(QgsLayoutPoint(rect_main.right() - legend.rect().width() - 3,
                                               rect_main.bottom() - legend.rect().height() - 3))
 
-    _name_trench_legend(layout, trenches)
-
     # ---- credits
-    credits = "Basemap © OpenStreetMap contributors."
+    credits = " ".join(dict.fromkeys(
+        BASEMAPS[k][6] for k in (s.main_basemap, s.mini_basemap) if k in BASEMAPS and BASEMAPS[k][6]))
     credits_item = _item_by_id(layout, "credits") if s.template_path else None
     if isinstance(credits_item, QgsLayoutItemLabel):
         credits_item.setText(credits)
+    elif not credits:
+        pass
     elif rest is not None:
         _add_label(layout, credits, rest.left() + 3, rest.bottom() - 8, size=6, w=rest.width() - 6, h=6)
     else:
@@ -400,20 +401,17 @@ def build_trench_figures(s: TrenchSettings, progress=None):
     if s.site_layer is not None and not site_geoms:
         s.warnings.append(f"“{s.site_layer.name()}” has no features, so no site boundary is shown.")
 
-    gpkg, tag = storage.gpkg_path(), storage.new_tag()
-    name = s.site_name or s.trench_layer.name()
-    trenches = storage.persist(_trench_layer(trench_list, s.start_number), f"trenches_{tag}",
-                               f"Trench figures – trenches – {name}", gpkg)
-    _label_trenches(trenches)
-    site = None
-    if site_geoms:
-        site = storage.persist(_site_layer(site_geoms, name), f"trench_site_{tag}",
-                               f"Trench figures – site boundary – {name}", gpkg)
-    osm = storage.figure_osm()
+    # the project's own layers, so the figures keep their symbology and labels
+    trenches = s.trench_layer
+    site = s.site_layer if site_geoms else None
+    main_bg, mini_bg = _basemap(s.main_basemap), _basemap(s.mini_basemap)
+    extra = _visible_layers(s) if s.include_visible_layers else []
 
-    site_bbox = QgsRectangle(site.extent()) if site else QgsRectangle(trenches.extent())
-    if site:
-        site_bbox.combineExtentWith(trenches.extent())
+    site_bbox = QgsRectangle(trench_list[0][1].boundingBox())
+    for _tid, g in trench_list[1:]:
+        site_bbox.combineExtentWith(g.boundingBox())
+    for g in site_geoms:
+        site_bbox.combineExtentWith(g.boundingBox())
 
     layouts, pdfs = [], []
     total = len(trench_list)
@@ -421,7 +419,7 @@ def build_trench_figures(s: TrenchSettings, progress=None):
         number = s.start_number + i
         if progress:
             progress(i, total, f"Figure {number} – Trench {tid}")
-        layout = _build_one(s, number, tid, geom, trenches, site, osm, site_bbox)
+        layout = _build_one(s, number, tid, geom, trenches, site, extra, main_bg, mini_bg, site_bbox)
         layouts.append(layout)
         if s.export_folder:
             try:

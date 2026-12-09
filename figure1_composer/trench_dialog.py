@@ -16,6 +16,8 @@ TITLE = "Trench Figures"
 BROWSE = "__browse__"
 LAST_TEMPLATE_KEY = "figure1_composer/last_trench_template"
 LAST_EXPORT_KEY = "figure1_composer/last_trench_export"
+MAIN_BASEMAP_KEY = "figure1_composer/trench_main_basemap"
+MINI_BASEMAP_KEY = "figure1_composer/trench_mini_basemap"
 
 SCALES = [("Standard scale (1:100, 1:200 …)", -1), ("Fit trench exactly", 0)] + [
     (f"1:{s}", s) for s in (50, 100, 200, 250, 500, 1000)]
@@ -77,9 +79,17 @@ class TrenchFiguresDialog(QDialog):
         self.margin.setToolTip("Space around the trench in the main map, as a % of the trench's size.")
         form.addRow("Trench padding", self.margin)
 
-        self.background = QCheckBox("Show OpenStreetMap behind the main map")
-        self.background.setChecked(True)
-        form.addRow("", self.background)
+        self.visible_layers = QCheckBox("Show layers switched on in the Layers panel on the main map")
+        self.visible_layers.setChecked(True)
+        self.visible_layers.setToolTip("Every visible layer is drawn under the trenches and added to the key "
+                                       "(vector layers only).")
+        form.addRow("", self.visible_layers)
+
+        settings = QgsSettings()
+        self.main_basemap = self._basemap_combo(settings.value(MAIN_BASEMAP_KEY, "osm_grey"))
+        form.addRow("Main map background", self.main_basemap)
+        self.mini_basemap = self._basemap_combo(settings.value(MINI_BASEMAP_KEY, "osm"))
+        form.addRow("Minimap background", self.mini_basemap)
 
         self.template = QComboBox()
         self.template.setToolTip(trench_builder.__doc__.split("Template conventions", 1)[1])
@@ -136,6 +146,14 @@ class TrenchFiguresDialog(QDialog):
         self._update_page_controls()
 
     # ---- helpers
+
+    def _basemap_combo(self, current):
+        combo = QComboBox()
+        for key, spec in trench_builder.BASEMAPS.items():
+            combo.addItem(spec[0], key)
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        return combo
 
     def _select_template(self, path):
         idx = self.template.findData(path)
@@ -208,11 +226,15 @@ class TrenchFiguresDialog(QDialog):
             landscape=self.orientation.currentText() == "Landscape",
             margin_pct=self.margin.value(),
             scale=self.scale.currentData(),
-            background_on_main=self.background.isChecked(),
+            main_basemap=self.main_basemap.currentData(),
+            mini_basemap=self.mini_basemap.currentData(),
+            include_visible_layers=self.visible_layers.isChecked(),
             template_path=self.template.currentData() or "",
             export_folder=export_folder,
         )
         QgsSettings().setValue(LAST_TEMPLATE_KEY, settings.template_path)
+        QgsSettings().setValue(MAIN_BASEMAP_KEY, settings.main_basemap)
+        QgsSettings().setValue(MINI_BASEMAP_KEY, settings.mini_basemap)
         if export_folder:
             QgsSettings().setValue(LAST_EXPORT_KEY, export_folder)
 
