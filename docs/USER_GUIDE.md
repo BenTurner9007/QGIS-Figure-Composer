@@ -24,6 +24,8 @@ templates, see [TEMPLATES.md](TEMPLATES.md).
 - **Any CRS is fine.** Your layers are reprojected on the fly, and all figures are drawn in
   British National Grid (EPSG:27700).
 - **Polygons only.** The site boundary and trench layers must be polygon layers.
+- **Trench figures need a trench ID field.** The trench layer must have an attribute
+  giving each trench's number or letter. See [Get the project ready](#get-the-project-ready).
 
 ---
 
@@ -85,6 +87,13 @@ Each one has:
 
 ### Get the project ready
 
+> **Required: a trench ID attribute.** The trench layer **must** have an attribute
+> (field) that holds each trench's number or letter, for example a field `Trench` with
+> values `1`, `2`, `3` or `T1`, `T2`, `A`, `B`. The plugin uses it to **name, title,
+> number and order** the figures. Fill it in for every trench before you start.
+> Without it, figures fall back to QGIS's internal feature IDs, which don't match your
+> trench numbers.
+
 - **Style the trench and site boundary layers how you want them to print.** The plugin
   uses your symbology and labels exactly as they are. For example, label the trench layer
   with its trench number if you want IDs on the figures.
@@ -95,8 +104,10 @@ Each one has:
 ### Steps
 
 1. Choose the **Trench layer**.
-2. Choose the **Trench ID field**. The plugin guesses one with "trench", "id", "name" or
-   "no" in its name. Figures follow this field in natural order, so T2 comes before T10.
+2. Choose the **Trench ID field**: the attribute that holds each trench's number or
+   letter (see *Required: a trench ID attribute* above). The plugin guesses one with
+   "trench", "id", "name" or "no" in its name, so **check it is the right field**.
+   Figures follow this field in natural order, so T2 comes before T10.
 3. Tick **Selected trenches only** to make figures for just the selected trenches. It is
    ticked for you if any are selected. The minimap still shows all trenches.
 4. Choose the **Site boundary layer** (optional). If any site features are selected, only
@@ -165,6 +176,7 @@ your last background choices.
 | *"… has no features with geometry"* / *"… has no trenches with geometry"* | The layer (or your selection) is empty, or the features have no shapes. Check the layer and untick the "selected only" option. |
 | *"Could not download county boundaries"* | Check your internet connection or proxy settings (**Settings › Options › Network**). Try the 500 m version. |
 | Background mapping is blank | Tiles need internet access. Zoom in the Layout Designer to force a refresh, or choose another background. |
+| Figures are titled with odd numbers (e.g. "Trench 17") that aren't your trench numbers | The wrong **Trench ID field** is chosen, or the field is empty for some trenches. Pick the field that holds your trench numbers and fill in any blanks. |
 | A layer is missing from the trench figures | It must be switched on in the Layers panel when you click **Create figures**, and the option to show visible layers must be ticked. |
 | A layer appears twice | Your own copy of the trench or site layer is switched on. The plugin already draws the chosen trench and site layers, so switch off any duplicates. |
 | *"The template has no 'Figure area' item…"* | The template is missing the expected map IDs. See [TEMPLATES.md](TEMPLATES.md). |
