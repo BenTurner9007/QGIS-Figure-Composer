@@ -11,6 +11,7 @@ from qgis.core import Qgis
 
 from . import counties
 from .dialog import Figure1Dialog
+from .trench_dialog import TrenchFiguresDialog
 
 MENU = "&Figure 1 Composer"
 
@@ -28,11 +29,15 @@ class Figure1ComposerPlugin:
         self.iface.addPluginToMenu(MENU, compose)
         self.iface.addToolBarIcon(compose)
 
+        trenches = QAction(icon, "Compose trench figures (one per trench)…", self.iface.mainWindow())
+        trenches.triggered.connect(self.run_trench_dialog)
+        self.iface.addPluginToMenu(MENU, trenches)
+
         load = QAction("Load UK county boundaries (scratch layer)", self.iface.mainWindow())
         load.triggered.connect(self.load_counties)
         self.iface.addPluginToMenu(MENU, load)
 
-        self.actions = [compose, load]
+        self.actions = [compose, trenches, load]
 
     def unload(self):
         for action in self.actions:
@@ -42,6 +47,10 @@ class Figure1ComposerPlugin:
 
     def run_dialog(self):
         dlg = Figure1Dialog(self.iface, self.iface.mainWindow())
+        dlg.exec()
+
+    def run_trench_dialog(self):
+        dlg = TrenchFiguresDialog(self.iface, self.iface.mainWindow())
         dlg.exec()
 
     def load_counties(self):
