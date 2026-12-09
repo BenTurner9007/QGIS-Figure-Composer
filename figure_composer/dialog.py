@@ -24,7 +24,7 @@ class Figure1Dialog(QDialog):
     def __init__(self, iface, parent=None):
         super().__init__(parent)
         self.iface = iface
-        self.setWindowTitle("Figure 1 Composer")
+        self.setWindowTitle("Figure Composer – Figure 1: site location")
         self.setMinimumWidth(460)
 
         form = QFormLayout()
@@ -161,13 +161,13 @@ class Figure1Dialog(QDialog):
             self._with_busy_cursor(counties.ensure_counties_layer,
                                    resolution=self.resolution.currentData(), force_reload=True)
         except Exception as e:
-            QMessageBox.critical(self, "Figure 1 Composer", f"Could not download county boundaries:\n{e}")
+            QMessageBox.critical(self, "Figure Composer", f"Could not download county boundaries:\n{e}")
         self._refresh_status()
 
     def create_layout(self):
         layer = self.site_combo.currentLayer()
         if layer is None:
-            QMessageBox.warning(self, "Figure 1 Composer", "Choose a site boundary polygon layer first.")
+            QMessageBox.warning(self, "Figure Composer", "Choose a site boundary polygon layer first.")
             return
 
         settings = FigureSettings(
@@ -188,11 +188,11 @@ class Figure1Dialog(QDialog):
             QApplication.processEvents()
             layout, warnings = self._with_busy_cursor(build_figure, settings)
         except Exception as e:
-            QMessageBox.critical(self, "Figure 1 Composer", f"Could not build the layout:\n{e}")
+            QMessageBox.critical(self, "Figure Composer", f"Could not build the layout:\n{e}")
             self._refresh_status()
             return
 
         for w in warnings:
-            self.iface.messageBar().pushMessage("Figure 1 Composer", w, Qgis.MessageLevel.Warning, 10)
+            self.iface.messageBar().pushMessage("Figure Composer", w, Qgis.MessageLevel.Warning, 10)
         self.iface.openLayoutDesigner(layout)
         self.accept()

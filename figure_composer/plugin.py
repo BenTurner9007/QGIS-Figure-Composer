@@ -13,10 +13,10 @@ from . import counties
 from .dialog import Figure1Dialog
 from .trench_dialog import TrenchFiguresDialog
 
-MENU = "&Figure 1 Composer"
+MENU = "&Figure Composer"
 
 
-class Figure1ComposerPlugin:
+class FigureComposerPlugin:
     def __init__(self, iface):
         self.iface = iface
         self.actions = []
@@ -57,9 +57,9 @@ class Figure1ComposerPlugin:
         try:
             layer = counties.ensure_counties_layer(force_reload=True)
         except Exception as e:  # network / service errors
-            QMessageBox.critical(self.iface.mainWindow(), "Figure 1 Composer",
+            QMessageBox.critical(self.iface.mainWindow(), "Figure Composer",
                                  f"Could not download county boundaries:\n{e}")
             return
         self.iface.messageBar().pushMessage(
-            "Figure 1 Composer", f"Loaded {layer.featureCount()} UK counties / unitary authorities.",
+            "Figure Composer", f"Loaded {layer.featureCount()} UK counties / unitary authorities.",
             Qgis.MessageLevel.Success, 5)

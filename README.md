@@ -1,4 +1,4 @@
-# Figure 1 Composer (QGIS plugin)
+# Figure Composer (QGIS plugin)
 
 Builds archaeological report figures as QGIS print layouts.
 
@@ -37,7 +37,7 @@ exported to PDF in one go.
 
 ### Trench templates
 
-The default template, **Trench - A4 landscape**, ships in `figure1_composer/templates/trench/`
+The default template, **Trench - A4 landscape**, ships in `figure_composer/templates/trench/`
 and is selected the first time you open the dialog: a full-width main map with an inset
 minimap, and the key, credits and a title block (site, date, figure title) along the bottom.
 
@@ -49,22 +49,22 @@ Labels can use `[% @fig_number %]`, `[% @fig_trench %]`, `[% @fig_title %]`,
 
 ## Install
 
-1. Zip the plugin folder so the zip contains `figure1_composer/` at its root:
+1. Zip the plugin folder so the zip contains `figure_composer/` at its root:
 
    ```bash
-   git archive --format=zip --output=figure1_composer.zip HEAD figure1_composer
+   git archive --format=zip --output=figure_composer.zip HEAD figure_composer
    ```
 
-   (Or zip the `figure1_composer` folder by hand.)
+   (Or zip the `figure_composer` folder by hand.)
 2. In QGIS: **Plugins › Manage and Install Plugins › Install from ZIP**, pick the zip.
 3. Tick *Show also experimental plugins* if it does not appear (the plugin is flagged experimental).
 
-For development, you can instead copy or symlink `figure1_composer/` into your QGIS
+For development, you can instead copy or symlink `figure_composer/` into your QGIS
 profile's `python/plugins/` folder and reload it with the *Plugin Reloader* plugin.
 
 ## Use
 
-- **Plugins › Figure 1 Composer › Compose Figure 1 (site location)…** opens the dialog.
+- **Plugins › Figure Composer › Compose Figure 1 (site location)…** opens the dialog.
 - **Compose trench figures (one per trench)…** opens the trench dialog.
 - **Load UK county boundaries (scratch layer)** downloads the counties on demand.
 
@@ -76,7 +76,7 @@ so removing scratch layers cannot blank a layout.
 
 The figure can be built on a print layout template (`.qpt`). Templates are found in:
 
-- `figure1_composer/templates/` (shipped with the plugin)
+- `figure_composer/templates/` (shipped with the plugin)
 - your QGIS profile's `composer_templates/` folder
 - any template folders set in QGIS options
 

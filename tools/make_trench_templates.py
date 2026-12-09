@@ -1,4 +1,4 @@
-"""Regenerate the trench figure template(s) in figure1_composer/templates/trench/.
+"""Regenerate the trench figure template(s) in figure_composer/templates/trench/.
 
 Run with QGIS's Python, e.g. from the repo root:
     QT_QPA_PLATFORM=offscreen python3 tools/make_trench_templates.py
@@ -21,7 +21,7 @@ from qgis.core import (
 )
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(REPO, "figure1_composer", "templates", "trench")
+OUT = os.path.join(REPO, "figure_composer", "templates", "trench")
 
 
 def _fmt(size, bold=False, color=QColor(0, 0, 0)):
