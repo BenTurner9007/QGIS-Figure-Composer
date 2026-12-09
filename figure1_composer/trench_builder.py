@@ -236,7 +236,6 @@ def _fill_legend(legend, map_item, entries, extra_layers, columns):
 
     Symbols come from each layer's own renderer. A single-symbol layer shows one line
     with the given name; a layer with several classes keeps its classes under that name."""
-    legend.setTitle("")
     legend.setAutoUpdateModel(False)
     legend.setLinkedMap(map_item)
     root = legend.model().rootGroup()
@@ -256,6 +255,15 @@ def _fill_legend(legend, map_item, entries, extra_layers, columns):
     legend.setSymbolWidth(5)
     legend.adjustBoxSize()
     legend.refresh()
+
+
+def _paper_name(w, h):
+    """'A4' / 'A3' ... for a page size in mm, else ''."""
+    short, long_ = sorted((w, h))
+    for name, (a, b) in {"A4": (210, 297), "A3": (297, 420), "A2": (420, 594), "A1": (594, 841)}.items():
+        if abs(short - a) < 1 and abs(long_ - b) < 1:
+            return name
+    return ""
 
 
 def _title(pattern, n, trench, site):
@@ -336,7 +344,7 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, extra, main_bg
 
     # ---- scale bar, scale text, north arrow
     _add_scalebar(layout, main_map, rect_main.left() + 3, rect_main.bottom() - 3)
-    paper = s.page_size if not s.template_path else ""
+    paper = s.page_size if not s.template_path else _paper_name(page_w, page_h)
     scale_text = (f"Scale 1:[% format_number(item_variables('{MAIN_MAP_ID}')['map_scale'], 0) %]"
                   + (f" at {paper}" if paper else ""))
     _add_label(layout, scale_text, rect_main.left() + 2, rect_main.top() + 2, size=8, bold=True, background=True)
@@ -356,6 +364,7 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, extra, main_bg
         _fill_legend(template_legends[0], main_map, entries, extra, template_legends[0].columnCount())
     else:
         legend = QgsLayoutItemLegend(layout)
+        legend.setTitle("")
         layout.addLayoutItem(legend)
         _fill_legend(legend, main_map, entries, extra, 1)
         legend.setBackgroundEnabled(True)

@@ -1,3 +1,4 @@
+import glob
 import os
 
 from qgis.PyQt.QtCore import Qt
@@ -21,6 +22,13 @@ MINI_BASEMAP_KEY = "figure1_composer/trench_mini_basemap"
 
 SCALES = [("Standard scale (1:100, 1:200 …)", -1), ("Fit trench exactly", 0)] + [
     (f"1:{s}", s) for s in (50, 100, 200, 250, 500, 1000)]
+
+
+def trench_templates():
+    """[(name, path)] of the trench templates shipped in templates/trench/."""
+    folder = os.path.join(templates.PLUGIN_TEMPLATES, "trench")
+    return [(os.path.splitext(os.path.basename(p))[0], p)
+            for p in sorted(glob.glob(os.path.join(folder, "*.qpt")))]
 
 
 class TrenchFiguresDialog(QDialog):
@@ -94,7 +102,7 @@ class TrenchFiguresDialog(QDialog):
         self.template = QComboBox()
         self.template.setToolTip(trench_builder.__doc__.split("Template conventions", 1)[1])
         self.template.addItem("None – built-in layout", "")
-        for name, path in templates.find_templates():
+        for name, path in trench_templates() + templates.find_templates():
             self.template.addItem(name, path)
             self.template.setItemData(self.template.count() - 1, path, Qt.ItemDataRole.ToolTipRole)
         self.template.addItem("Browse for a .qpt template…", BROWSE)
