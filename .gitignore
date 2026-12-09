@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Plugin build output
+*.zip
+dist/
+build/
+
+# QGIS scratch / test output
+*.qgs~
+*.qgz~
+*_figure1.gpkg
+*.gpkg-shm
+*.gpkg-wal
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
