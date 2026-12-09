@@ -1,0 +1,18 @@
+[general]
+name=Figure Composer
+qgisMinimumVersion=3.30
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Builds archaeological report figures as print layouts: a "Figure 1: Site location" figure and one numbered figure per trench.
+version=0.2.0
+author=Hidey Hole Archaeology
+email=bturner9007@gmail.com
+about=Figure 1: loads UK counties and unitary authorities (ONS, December 2025), finds the county containing your site boundary and composes a three-panel location figure (site over OpenStreetMap, site within its county, site within the UK). Trench figures: one numbered layout per trench, with a main map centred on the trench (drawn with your own layer styles and any visible layers) and a minimap with an extent box, on a choice of background mapping, with optional PDF export.
+tracker=https://github.com/BenTurner9007/QGIS-Figure-Composer/issues
+repository=https://github.com/BenTurner9007/QGIS-Figure-Composer
+tags=layout, print, figure, site location, trench, archaeology, uk, counties
+homepage=https://github.com/BenTurner9007/QGIS-Figure-Composer
+category=Plugins
+icon=icon.svg
+experimental=True
+deprecated=False
