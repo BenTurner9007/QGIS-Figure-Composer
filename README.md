@@ -2,6 +2,9 @@
 
 Builds archaeological report figures as QGIS print layouts.
 
+- **How to use it:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
+- **Making your own templates:** [docs/TEMPLATES.md](docs/TEMPLATES.md)
+
 ## Figure 1: site location
 
 Builds a standard **"Figure 1: Site location"** print layout in one go:
