@@ -9,7 +9,7 @@ Builds archaeological report figures as QGIS print layouts.
 
 Builds a standard **"Figure 1: Site location"** print layout in one go:
 
-- **A** – the site boundary over OpenStreetMap
+- **A** – the site boundary over background mapping (OpenStreetMap, greyscale, imagery or none)
 - **B** – the site within its county / unitary authority
 - **C** – the site within the UK
 
