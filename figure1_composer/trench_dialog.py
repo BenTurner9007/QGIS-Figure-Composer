@@ -31,6 +31,9 @@ def trench_templates():
             for p in sorted(glob.glob(os.path.join(folder, "*.qpt")))]
 
 
+DEFAULT_TEMPLATE = os.path.join(templates.PLUGIN_TEMPLATES, "trench", "Trench - A4 landscape.qpt")
+
+
 class TrenchFiguresDialog(QDialog):
     def __init__(self, iface, parent=None):
         super().__init__(parent)
@@ -106,7 +109,9 @@ class TrenchFiguresDialog(QDialog):
             self.template.addItem(name, path)
             self.template.setItemData(self.template.count() - 1, path, Qt.ItemDataRole.ToolTipRole)
         self.template.addItem("Browse for a .qpt template…", BROWSE)
-        last = QgsSettings().value(LAST_TEMPLATE_KEY, "")
+        last = QgsSettings().value(LAST_TEMPLATE_KEY, None)
+        if last is None and os.path.exists(DEFAULT_TEMPLATE):
+            last = DEFAULT_TEMPLATE  # first run: the shipped template
         if last and os.path.exists(last):
             self._select_template(last)
         self._template_index = self.template.currentIndex()

@@ -1,4 +1,4 @@
-"""Regenerate the trench figure templates in figure1_composer/templates/trench/.
+"""Regenerate the trench figure template(s) in figure1_composer/templates/trench/.
 
 Run with QGIS's Python, e.g. from the repo root:
     QT_QPA_PLATFORM=offscreen python3 tools/make_trench_templates.py
@@ -22,7 +22,6 @@ from qgis.core import (
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, "figure1_composer", "templates", "trench")
-COMPANY = "Hidey Hole Archaeology"
 
 
 def _fmt(size, bold=False, color=QColor(0, 0, 0)):
@@ -98,29 +97,13 @@ def legend(layout, x, y, columns=1):
 
 
 def title_block(layout, x, y, w, h):
-    """Company / site and date / figure title."""
+    """Site and date / figure title."""
     box(layout, x, y, w, h)
-    row = h / 4
-    label(layout, COMPANY, x, y, w, row, size=9, bold=True)
-    label(layout, "Site: [% @fig_site_name %]", x, y + row, w * 0.65, row, size=7)
-    label(layout, DATE, x + w * 0.65, y + row, w * 0.35, row, size=7, halign=Qt.AlignmentFlag.AlignRight)
-    label(layout, "Figure title", x, y + 2 * row, w, row * 2, size=10, bold=True, item_id="Title")
-    for i in (1, 2):
-        box(layout, x, y + i * row, w, 0.01, width="0.2")
-
-
-def side_panel():
-    """A4 landscape: main map left, panel on the right with minimap, key and title block."""
-    layout = QgsPrintLayout(QgsProject.instance())
-    page(layout, "A4", True)
-    box(layout, 5, 5, 287, 200, width="0.5")
-    map_item(layout, 5, 5, 212, 200, "Main map")
-    map_item(layout, 217, 5, 75, 62, "Minimap")
-    label(layout, "Site location", 217, 5, 30, 5, size=6, bold=True)
-    legend(layout, 219, 70)
-    label(layout, "Credits", 217, 152, 75, 10, size=5, item_id="Credits", valign=Qt.AlignmentFlag.AlignBottom)
-    title_block(layout, 217, 163, 75, 42)
-    return layout
+    row = h / 3
+    label(layout, "Site: [% @fig_site_name %]", x, y, w * 0.65, row, size=7)
+    label(layout, DATE, x + w * 0.65, y, w * 0.35, row, size=7, halign=Qt.AlignmentFlag.AlignRight)
+    label(layout, "Figure title", x, y + row, w, row * 2, size=10, bold=True, item_id="Title")
+    box(layout, x, y + row, w, 0.01, width="0.2")
 
 
 def inset_minimap():
@@ -137,28 +120,8 @@ def inset_minimap():
     return layout
 
 
-def portrait_report():
-    """A4 portrait: title band, tall main map, minimap and key below, title block footer."""
-    layout = QgsPrintLayout(QgsProject.instance())
-    page(layout, "A4", False)
-    box(layout, 8, 8, 194, 281, width="0.5")
-    box(layout, 8, 8, 194, 12, fill="40,40,40,255", stroke="40,40,40,255")
-    label(layout, "Figure title", 8, 8, 194, 12, size=12, bold=True, item_id="Title", color=QColor(255, 255, 255))
-    map_item(layout, 8, 20, 194, 190, "Main map")
-    map_item(layout, 8, 210, 80, 60, "Minimap")
-    legend(layout, 92, 213)
-    label(layout, "Credits", 90, 255, 112, 15, size=5, item_id="Credits", valign=Qt.AlignmentFlag.AlignBottom)
-    box(layout, 8, 270, 194, 19)
-    label(layout, COMPANY, 8, 270, 97, 9.5, size=9, bold=True)
-    label(layout, "Site: [% @fig_site_name %]", 8, 279.5, 97, 9.5, size=7)
-    label(layout, DATE, 105, 270, 97, 19, size=7, halign=Qt.AlignmentFlag.AlignRight)
-    return layout
-
-
 TEMPLATES = {
-    "Trench - A4 landscape side panel": side_panel,
-    "Trench - A4 landscape inset minimap": inset_minimap,
-    "Trench - A4 portrait report": portrait_report,
+    "Trench - A4 landscape": inset_minimap,
 }
 
 
