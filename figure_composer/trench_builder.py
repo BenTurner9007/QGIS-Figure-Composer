@@ -27,12 +27,13 @@ from qgis.PyQt.QtCore import QRectF
 from qgis.PyQt.QtGui import QColor
 from qgis.core import (
     QgsCoordinateTransform, QgsExpressionContextUtils, QgsFeatureRequest, QgsFillSymbol, QgsGeometry,
-    QgsHueSaturationFilter, QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend, QgsLayoutItemMap,
+    QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend, QgsLayoutItemMap,
     QgsLayoutItemPage, QgsLayoutItemPicture, QgsLayoutPoint, QgsMapLayerLegendUtils, QgsPrintLayout,
-    QgsProject, QgsRasterLayer, QgsRectangle, QgsSingleSymbolRenderer, QgsVectorLayer,
+    QgsProject, QgsRectangle, QgsSingleSymbolRenderer, QgsVectorLayer,
 )
 
-from . import counties, storage
+from . import counties
+from .basemaps import basemap as _basemap, credit as basemap_credit
 from .layout_builder import (
     BNG, NORTH_ARROW, _add_label, _add_scalebar, _buffered, _item_by_id,
     _items_of, _load_template, _mm, _new_map, _scene_rect, _setup_map, _unique_layout_name,
@@ -44,22 +45,6 @@ MINIMAP_ID = "Minimap"
 # Scales the main map rounds up to when "standard scale" is chosen.
 NICE_SCALES = [20, 50, 100, 200, 250, 500, 1000, 1250, 2000, 2500, 5000, 10000, 25000, 50000]
 
-BASEMAP_KEY = "figure1_composer/basemap"
-
-OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-ESRI_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-OSM_CREDIT = "Basemap © OpenStreetMap contributors."
-ESRI_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community."
-
-# key: (label, tile url, zmax, greyscale, brightness, contrast, credit)
-BASEMAPS = {
-    "osm": ("OpenStreetMap (colour)", OSM_URL, 19, False, 0, 0, OSM_CREDIT),
-    "osm_grey": ("OpenStreetMap (greyscale)", OSM_URL, 19, True, 0, 0, OSM_CREDIT),
-    "osm_light": ("OpenStreetMap (light grey)", OSM_URL, 19, True, 40, -40, OSM_CREDIT),
-    "imagery": ("Satellite imagery (Esri World Imagery)", ESRI_URL, 19, False, 0, 0, ESRI_CREDIT),
-    "imagery_grey": ("Satellite imagery (greyscale)", ESRI_URL, 19, True, 0, 0, ESRI_CREDIT),
-    "none": ("None", None, 0, False, 0, 0, ""),
-}
 OVERVIEW_STYLE = {"color": "255,0,0,40", "outline_color": "230,0,0,255", "outline_width": "0.6"}
 
 
@@ -126,26 +111,6 @@ def _site_geometries(s):
     return [_to_bng(layer, f.geometry()) for f in feats if f.hasGeometry()]
 
 
-
-
-def _basemap(key):
-    """Private XYZ layer for one of BASEMAPS, shared by every figure that uses it."""
-    if key not in BASEMAPS or BASEMAPS[key][1] is None:
-        return None
-    for lyr in QgsProject.instance().mapLayers().values():
-        if lyr.customProperty(BASEMAP_KEY) == key:
-            return lyr
-    label, url, zmax, grey, brightness, contrast, _credit = BASEMAPS[key]
-    layer = QgsRasterLayer(f"type=xyz&url={url}&zmax={zmax}&zmin=0", f"Trench figures – {label}", "wms")
-    if not layer.isValid():
-        raise RuntimeError(f"Could not create the {label} layer.")
-    if grey:
-        layer.hueSaturationFilter().setGrayscaleMode(QgsHueSaturationFilter.GrayscaleMode.GrayscaleLuminosity)
-    if brightness or contrast:
-        layer.brightnessFilter().setBrightness(brightness)
-        layer.brightnessFilter().setContrast(contrast)
-    layer.setCustomProperty(BASEMAP_KEY, key)
-    return storage._add_private(layer)
 
 
 def _visible_layers(s):
@@ -379,8 +344,7 @@ def _build_one(s, number, trench_id, trench_geom, trenches, site, extra, main_bg
                                               rect_main.bottom() - legend.rect().height() - 3))
 
     # ---- credits
-    credits = " ".join(dict.fromkeys(
-        BASEMAPS[k][6] for k in (s.main_basemap, s.mini_basemap) if k in BASEMAPS and BASEMAPS[k][6]))
+    credits = basemap_credit(s.main_basemap, s.mini_basemap)
     credits_item = _item_by_id(layout, "credits") if s.template_path else None
     if isinstance(credits_item, QgsLayoutItemLabel):
         credits_item.setText(credits)

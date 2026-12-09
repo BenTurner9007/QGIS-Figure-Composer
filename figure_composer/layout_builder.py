@@ -16,7 +16,7 @@ from qgis.core import (
     QgsTextFormat, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
 )
 
-from . import counties, storage
+from . import basemaps, counties, storage
 
 BNG = QgsCoordinateReferenceSystem("EPSG:27700")
 COUNTY_MAP_ID = "Map B - County"
@@ -32,7 +32,8 @@ class FigureSettings:
     page_size: str = "A4"
     landscape: bool = True
     margin_pct: int = 60
-    osm_on_county_map: bool = False
+    osm_on_county_map: bool = False  # draw the background mapping behind map B too
+    basemap: str = "osm"  # key of basemaps.BASEMAPS, used for map A (and B if osm_on_county_map)
     resolution: str = "BGC"
     template_path: str = ""  # optional .qpt layout template
 
@@ -87,6 +88,14 @@ def _add_label(layout, text, x, y, size=9, bold=False, w=None, h=None, backgroun
         label.setMarginX(1.2)
         label.setMarginY(0.8)
         label.adjustSizeToText()
+    if not (w and h):
+        # adjustSizeToText can measure short (seen in QGIS 4), which wraps the end of the
+        # text out of sight. Never go narrower than a rough estimate from the character count
+        # (about 0.58 em per character, 1 pt = 0.3528 mm).
+        r = label.rect()
+        longest = max((len(line) for line in text.splitlines()), default=0)
+        estimate = longest * size * 0.3528 * 0.58 + 2.5
+        label.attemptResize(QgsLayoutSize(max(r.width() + 1.5, estimate), r.height(), Qgis.LayoutUnit.Millimeters))
     return label
 
 
@@ -355,7 +364,7 @@ def build_figure(s: FigureSettings):
     site_county = storage.persist(_site_county_layer(counties_layer, county_feat, county_name),
                                   f"site_county_{tag}", f"Figure 1 – site county – {county_name}", gpkg)
     fig_counties = storage.figure_counties(counties_layer, gpkg)
-    osm = storage.figure_osm()
+    background = basemaps.basemap(s.basemap)
     _label_in_county_map(fig_counties, counties.name_field(fig_counties), QColor(80, 80, 80))
     _label_in_county_map(point, "'Site'", QColor(200, 0, 0), bold=True, is_expression=True)
 
@@ -410,8 +419,9 @@ def build_figure(s: FigureSettings):
     extent_c = _buffered(xform.transformBoundingBox(counties_layer.extent()), 0.02)
 
     # ---- maps
-    _setup_map(map_a, [boundary, osm], extent_a, "Map A - Site")
-    layers_b = [point, boundary, site_county, fig_counties] + ([osm] if s.osm_on_county_map else [])
+    _setup_map(map_a, [boundary] + ([background] if background else []), extent_a, "Map A - Site")
+    layers_b = [point, boundary, site_county, fig_counties] + (
+        [background] if background and s.osm_on_county_map else [])
     _setup_map(map_b, layers_b, extent_b, COUNTY_MAP_ID)
     _setup_map(map_c, [point, site_county, fig_counties], extent_c, "Map C - UK")
     for m in (map_b, map_c):
@@ -465,7 +475,7 @@ def build_figure(s: FigureSettings):
                                               rect_a.bottom() - legend.rect().height() - 3))
 
     # ---- credits: template 'Credits' label, footer, or inside map C
-    credits = "Basemap © OpenStreetMap contributors. " + counties.ATTRIBUTION
+    credits = " ".join(filter(None, [basemaps.credit(s.basemap), counties.ATTRIBUTION]))
     credits_item = _item_by_id(layout, "credits") if s.template_path else None
     if isinstance(credits_item, QgsLayoutItemLabel):
         credits_item.setText(credits)

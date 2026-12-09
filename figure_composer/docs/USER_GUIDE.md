@@ -35,7 +35,7 @@ templates, see [TEMPLATES.md](TEMPLATES.md).
 
 This builds a three-panel figure:
 
-- **A**: the site boundary over OpenStreetMap, captioned with the site name and a
+- **A**: the site boundary over your chosen background mapping, captioned with the site name and a
   10-figure OS grid reference
 - **B**: the site within its county or unitary authority
 - **C**: the site within the UK
@@ -55,7 +55,8 @@ This builds a three-panel figure:
 | Option | What it does |
 |---|---|
 | Site map padding | Space around the site in map A, as a % of the site's size (default 60%). Very small sites get at least 150 m across. |
-| Show OpenStreetMap behind the county map (B) too | Adds OSM under map B as well as map A. |
+| Site map background | Background mapping for map A: OpenStreetMap (colour, greyscale or light grey), satellite imagery (colour or greyscale), or none. The credits follow this choice, so they always name the right source. |
+| Show the background mapping behind the county map (B) too | Adds the same background under map B as well as map A. |
 | County boundaries | *Generalised, 20 m* (recommended, about 13 MB) or *Ultra-generalised, 500 m* (fast, about 1.5 MB). **Load / reload counties** downloads them now. |
 
 ### What happens behind the scenes

@@ -8,11 +8,12 @@ from qgis.PyQt.QtWidgets import (
 from qgis.core import Qgis, QgsMapLayerProxyModel, QgsProject, QgsSettings
 from qgis.gui import QgsMapLayerComboBox
 
-from . import counties, templates
+from . import basemaps, counties, templates
 from .layout_builder import FigureSettings, build_figure
 
 BROWSE = "__browse__"
 LAST_TEMPLATE_KEY = "figure1_composer/last_template"
+BASEMAP_KEY = "figure1_composer/fig1_basemap"
 
 try:
     POLYGON_FILTER = Qgis.LayerFilter.PolygonLayer
@@ -77,7 +78,15 @@ class Figure1Dialog(QDialog):
         self.margin.setToolTip("Space around the site boundary in map A, as a % of the site's size.")
         form.addRow("Site map padding", self.margin)
 
-        self.osm_on_county = QCheckBox("Show OpenStreetMap behind the county map (B) too")
+        self.basemap = QComboBox()
+        for key, spec in basemaps.BASEMAPS.items():
+            self.basemap.addItem(spec[0], key)
+        idx = self.basemap.findData(QgsSettings().value(BASEMAP_KEY, "osm"))
+        self.basemap.setCurrentIndex(max(idx, 0))
+        self.basemap.setToolTip("Background mapping for the site map (A). The credits follow this choice.")
+        form.addRow("Site map background", self.basemap)
+
+        self.osm_on_county = QCheckBox("Show the background mapping behind the county map (B) too")
         form.addRow("", self.osm_on_county)
 
         self.resolution = QComboBox()
@@ -179,10 +188,12 @@ class Figure1Dialog(QDialog):
             landscape=self.orientation.currentText() == "Landscape",
             margin_pct=self.margin.value(),
             osm_on_county_map=self.osm_on_county.isChecked(),
+            basemap=self.basemap.currentData(),
             resolution=self.resolution.currentData(),
             template_path=self.template.currentData() or "",
         )
         QgsSettings().setValue(LAST_TEMPLATE_KEY, settings.template_path)
+        QgsSettings().setValue(BASEMAP_KEY, settings.basemap)
         try:
             self.status.setText("Building layout…")
             QApplication.processEvents()

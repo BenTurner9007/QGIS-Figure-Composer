@@ -9,7 +9,7 @@ from qgis.PyQt.QtWidgets import (
 from qgis.core import Qgis, QgsProject, QgsSettings
 from qgis.gui import QgsFieldComboBox, QgsMapLayerComboBox
 
-from . import counties, templates, trench_builder
+from . import basemaps, counties, templates, trench_builder
 from .dialog import POLYGON_FILTER
 from .trench_builder import TrenchSettings, build_trench_figures
 
@@ -162,7 +162,7 @@ class TrenchFiguresDialog(QDialog):
 
     def _basemap_combo(self, current):
         combo = QComboBox()
-        for key, spec in trench_builder.BASEMAPS.items():
+        for key, spec in basemaps.BASEMAPS.items():
             combo.addItem(spec[0], key)
         idx = combo.findData(current)
         combo.setCurrentIndex(idx if idx >= 0 else 0)
