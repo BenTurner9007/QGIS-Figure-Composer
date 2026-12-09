@@ -37,6 +37,8 @@ exported to PDF in one go.
 
 ### Trench templates
 
+See **[docs/TEMPLATES.md](docs/TEMPLATES.md)** for how to make your own.
+
 The default template, **Trench - A4 landscape**, ships in `figure_composer/templates/trench/`
 and is selected the first time you open the dialog: a full-width main map with an inset
 minimap, and the key, credits and a title block (site, date, figure title) along the bottom.
@@ -73,6 +75,9 @@ The layers each figure draws from are written to a GeoPackage
 so removing scratch layers cannot blank a layout.
 
 ## Layout templates (Figure 1)
+
+Full guide to making your own templates for both tools: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
+
 
 The figure can be built on a print layout template (`.qpt`). Templates are found in:
 
