@@ -2,8 +2,8 @@
 
 Builds archaeological report figures as QGIS print layouts.
 
-- **How to use it:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-- **Making your own templates:** [docs/TEMPLATES.md](docs/TEMPLATES.md)
+- **How to use it:** [figure_composer/docs/USER_GUIDE.md](figure_composer/docs/USER_GUIDE.md)
+- **Making your own templates:** [figure_composer/docs/TEMPLATES.md](figure_composer/docs/TEMPLATES.md)
 
 ## Figure 1: site location
 
@@ -40,7 +40,7 @@ exported to PDF in one go.
 
 ### Trench templates
 
-See **[docs/TEMPLATES.md](docs/TEMPLATES.md)** for how to make your own.
+See **[figure_composer/docs/TEMPLATES.md](figure_composer/docs/TEMPLATES.md)** for how to make your own.
 
 The default template, **Trench - A4 landscape**, ships in `figure_composer/templates/trench/`
 and is selected the first time you open the dialog: a full-width main map with an inset
@@ -79,7 +79,7 @@ so removing scratch layers cannot blank a layout.
 
 ## Layout templates (Figure 1)
 
-Full guide to making your own templates for both tools: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
+Full guide to making your own templates for both tools: **[figure_composer/docs/TEMPLATES.md](figure_composer/docs/TEMPLATES.md)**.
 
 
 The figure can be built on a print layout template (`.qpt`). Templates are found in:

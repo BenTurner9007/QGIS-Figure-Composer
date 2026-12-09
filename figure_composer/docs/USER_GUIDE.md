@@ -9,7 +9,7 @@ Figure Composer builds report figures as QGIS print layouts. It has two tools, b
 Each figure is an ordinary print layout. You can open it in the Layout Designer, tweak it,
 and export it like any other layout.
 
-To install the plugin, see the [README](../README.md#install). To make your own layout
+To install the plugin, see the [README](https://github.com/BenTurner9007/QGIS-Figure-Composer#install). To make your own layout
 templates, see [TEMPLATES.md](TEMPLATES.md).
 
 ---
